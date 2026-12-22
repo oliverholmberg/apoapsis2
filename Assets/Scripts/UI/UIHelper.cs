@@ -2,6 +2,40 @@ using UnityEngine;
 
 public static class UIHelper
 {
+    // Shared geometry for the slim top-of-screen menu banners (win, lose, pause).
+    // Canvas units, 1920x1080 reference.
+    public static readonly Vector2 BannerSize = new Vector2(1160, 110);
+    public const float BannerTopMargin = 14f;
+    public const float BannerEdgePadding = 20f;
+    public const float BannerButtonGap = 10f;
+    public const float BannerButtonHeight = 54f;
+    public const float BannerSmallButtonWidth = 150f;
+
+    // Pins a banner to the top center, below the notch / status bar.
+    public static void PinBannerToTop(RectTransform banner, Canvas canvas)
+    {
+        float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+        float topInset = (Screen.height - Screen.safeArea.yMax) / scale;
+        banner.anchorMin = banner.anchorMax = banner.pivot = new Vector2(0.5f, 1f);
+        banner.sizeDelta = BannerSize;
+        banner.anchoredPosition = new Vector2(0f, -(topInset + BannerTopMargin));
+    }
+
+    // Places a button in the banner's left (side = -1) or right (side = +1) button area.
+    // Each side holds one wide button (slot 0, wide = true) or two small ones
+    // (slot 0 = outer, slot 1 = inner).
+    public static void PlaceBannerButton(GameObject button, int side, int slot, bool wide)
+    {
+        float small = BannerSmallButtonWidth;
+        float width = wide ? small * 2f + BannerButtonGap : small;
+        float outerEdge = BannerSize.x * 0.5f - BannerEdgePadding;
+        float center = outerEdge - width * 0.5f - slot * (small + BannerButtonGap);
+
+        var rect = (RectTransform)button.transform;
+        rect.anchoredPosition = new Vector2(side * center, 0f);
+        rect.sizeDelta = new Vector2(width, BannerButtonHeight);
+    }
+
     public static Sprite GenerateRoundedRect(int w, int h, int radius, bool soft)
     {
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);

@@ -197,6 +197,7 @@ public class RocketController : MonoBehaviour
             if (showExhaust && !exhaustParticles.isPlaying) exhaustParticles.Play();
             else if (!showExhaust && exhaustParticles.isPlaying) exhaustParticles.Stop();
         }
+        AudioManager.Instance?.SetThrust(showExhaust && Time.timeScale > 0f);
 
         // Trail emits whenever launched
         if (trail != null)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -5,28 +6,40 @@ public class InputManager : MonoBehaviour
 {
     public static InputManager Instance { get; private set; }
 
-    // Thrust zone: bottom 30% of screen, left or right 35%
-    public float thrustZoneHeight = 0.3f;
-    public float thrustZoneWidth = 0.35f;
-
     // Drag
     public float dragSensitivity = 0.15f;
 
-    public bool IsThrustingTouch { get; private set; }
+    public bool IsThrustingTouch => thrustPointer != NoPointer;
+    public bool IsThrustingKeyboard => Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
+    // Which on-screen thrust button is held: 0 = left, 1 = right, -1 = none
+    public int ActiveThrustButton { get; private set; } = -1;
     public float DragDelta { get; private set; }
 
-    bool isDragging;
+    const int NoPointer = -1;
+    const int MousePointer = -2; // touch ids are always positive
+
+    ThrustButtons thrustButtons;
+
+    // Each pointer (finger or mouse) is either thrusting or dragging, decided by
+    // where it first went down, so one thumb can hold thrust while the other rotates.
+    int thrustPointer = NoPointer;
+    int dragPointer = NoPointer;
     Vector2 lastDragPos;
-    bool touchStartedInThrustZone;
+    List<int> activePointers = new List<int>();
+    List<int> previousPointers = new List<int>();
 
     void Awake()
     {
         Instance = this;
+
+        // Child object so the buttons are torn down together with the InputManager
+        var buttonsObj = new GameObject("ThrustButtons");
+        buttonsObj.transform.SetParent(transform, false);
+        thrustButtons = buttonsObj.AddComponent<ThrustButtons>();
     }
 
     void Update()
     {
-        IsThrustingTouch = false;
         DragDelta = 0f;
 
         // Keyboard — always works
@@ -37,44 +50,60 @@ public class InputManager : MonoBehaviour
             DragDelta *= 60f * Time.deltaTime;
         }
 
+        activePointers.Clear();
+
         // Touch
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+        if (Touchscreen.current != null)
         {
-            Vector2 pos = Touchscreen.current.primaryTouch.position.ReadValue();
-            HandlePointer(pos, Touchscreen.current.primaryTouch.press.wasPressedThisFrame);
+            foreach (var touch in Touchscreen.current.touches)
+            {
+                if (!touch.press.isPressed) continue;
+                HandlePointer(touch.touchId.ReadValue(), touch.position.ReadValue());
+            }
         }
+
         // Mouse fallback
-        else if (Mouse.current != null && Mouse.current.leftButton.isPressed)
+        if (activePointers.Count == 0 && Mouse.current != null && Mouse.current.leftButton.isPressed)
+            HandlePointer(MousePointer, Mouse.current.position.ReadValue());
+
+        // Release anything whose pointer lifted this frame
+        if (!activePointers.Contains(thrustPointer))
         {
-            Vector2 pos = Mouse.current.position.ReadValue();
-            HandlePointer(pos, Mouse.current.leftButton.wasPressedThisFrame);
+            thrustPointer = NoPointer;
+            ActiveThrustButton = -1;
         }
-        else
-        {
-            isDragging = false;
-            touchStartedInThrustZone = false;
-        }
+        if (!activePointers.Contains(dragPointer))
+            dragPointer = NoPointer;
+
+        (previousPointers, activePointers) = (activePointers, previousPointers);
     }
 
-    void HandlePointer(Vector2 screenPos, bool justPressed)
+    void HandlePointer(int id, Vector2 screenPos)
     {
-        float nx = screenPos.x / Screen.width;
-        float ny = screenPos.y / Screen.height;
+        activePointers.Add(id);
 
-        bool inThrustZone = ny < thrustZoneHeight && (nx < thrustZoneWidth || nx > (1f - thrustZoneWidth));
-
+        bool justPressed = !previousPointers.Contains(id);
         if (justPressed)
         {
-            touchStartedInThrustZone = inThrustZone;
-            isDragging = !inThrustZone;
-            lastDragPos = screenPos;
+            int button = thrustButtons != null ? thrustButtons.HitTest(screenPos) : -1;
+            if (button >= 0)
+            {
+                // A press that starts on a button only ever thrusts, never drags
+                if (thrustPointer == NoPointer)
+                {
+                    thrustPointer = id;
+                    ActiveThrustButton = button;
+                }
+            }
+            else if (dragPointer == NoPointer)
+            {
+                dragPointer = id;
+                lastDragPos = screenPos;
+            }
+            return;
         }
 
-        if (touchStartedInThrustZone)
-        {
-            IsThrustingTouch = true;
-        }
-        else if (isDragging)
+        if (id == dragPointer)
         {
             float dx = screenPos.x - lastDragPos.x;
             DragDelta += dx * dragSensitivity;
@@ -84,7 +113,6 @@ public class InputManager : MonoBehaviour
 
     public bool IsThrusting()
     {
-        if (Keyboard.current != null && Keyboard.current.spaceKey.isPressed) return true;
-        return IsThrustingTouch;
+        return IsThrustingKeyboard || IsThrustingTouch;
     }
 }

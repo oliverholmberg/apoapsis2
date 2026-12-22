@@ -45,6 +45,7 @@ public class GameManager : MonoBehaviour
             if (dist > lostInSpaceDistance)
             {
                 state = GameState.LostInSpace;
+                AudioManager.Instance?.PlayLostInSpace();
                 FreezeRocket();
                 overlay.ShowLostInSpace();
             }
@@ -56,6 +57,7 @@ public class GameManager : MonoBehaviour
             if (Coin.Collected >= levelTotalCoins)
             {
                 perfectAchieved = true;
+                AudioManager.Instance?.PlayPerfect();
                 LevelRegistry.SetPerfect(LevelRegistry.CurrentChapter, LevelRegistry.CurrentLevel);
                 overlay.SetPerfect(true);
             }
@@ -79,6 +81,7 @@ public class GameManager : MonoBehaviour
         Debug.Log($"ORBIT COMPLETE: {moon.gameObject.name}");
         moon.MarkCompleted();
         HapticManager.Instance?.OrbitAchieved();
+        AudioManager.Instance?.PlayOrbited();
 
         if (ScoreDisplay.Instance != null)
             ScoreDisplay.Instance.AddScore(50, moon.transform.position);
@@ -97,6 +100,7 @@ public class GameManager : MonoBehaviour
 
         state = GameState.LevelComplete;
         HapticManager.Instance?.LevelComplete();
+        AudioManager.Instance?.PlayLevelComplete();
         LevelRegistry.CompleteLevel(LevelRegistry.CurrentChapter, LevelRegistry.CurrentLevel);
         int finalScore = ScoreDisplay.Instance != null ? ScoreDisplay.Instance.score : 0;
 
@@ -104,7 +108,10 @@ public class GameManager : MonoBehaviour
         levelTotalCoins = totalCoins;
         perfectAchieved = Coin.Collected >= totalCoins && totalCoins > 0;
         if (perfectAchieved)
+        {
             LevelRegistry.SetPerfect(LevelRegistry.CurrentChapter, LevelRegistry.CurrentLevel);
+            AudioManager.Instance?.PlayPerfect();
+        }
 
         bool newHighScore = LevelRegistry.SetHighScore(LevelRegistry.CurrentChapter, LevelRegistry.CurrentLevel, finalScore);
 

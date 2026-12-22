@@ -37,10 +37,19 @@ public class MenuCarousel : MonoBehaviour
     Vector2 swipeStartPos;
     float swipeMinDistance = 80f; // minimum pixels to count as swipe
 
+    // Menu SFX: AudioManager only exists while a level is running, so the menu owns its own source
+    AudioSource sfxSource;
+    AudioClip transitionClip;
+    const float TransitionVolume = 1f;
+
     void Awake()
     {
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        sfxSource = gameObject.AddComponent<AudioSource>();
+        sfxSource.playOnAwake = false;
+        transitionClip = Resources.Load<AudioClip>("Audio/miss");
     }
 
     float menuOrthoSize = 10f;
@@ -501,6 +510,8 @@ public class MenuCarousel : MonoBehaviour
         rotateTimer = 0f;
         currentStop = stop;
         rotating = true;
+
+        if (transitionClip != null) sfxSource.PlayOneShot(transitionClip, TransitionVolume);
     }
 
     // Smooth ease-in-out curve
