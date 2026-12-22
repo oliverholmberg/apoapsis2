@@ -14,6 +14,8 @@ public class InputManager : MonoBehaviour
     // Which on-screen thrust button is held: 0 = left, 1 = right, -1 = none
     public int ActiveThrustButton { get; private set; } = -1;
     public float DragDelta { get; private set; }
+    // Set by the tutorial to hold the rocket on the pad until the player has aimed
+    public bool ThrustLocked { get; set; }
 
     const int NoPointer = -1;
     const int MousePointer = -2; // touch ids are always positive
@@ -113,6 +115,6 @@ public class InputManager : MonoBehaviour
 
     public bool IsThrusting()
     {
-        return IsThrustingKeyboard || IsThrustingTouch;
+        return !ThrustLocked && (IsThrustingKeyboard || IsThrustingTouch);
     }
 }

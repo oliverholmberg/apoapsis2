@@ -23,6 +23,7 @@ Development task list for Apoapsis 2. Check off items as they are completed so C
 - [ ] **Credits screen**
 - [x] **Improve pause menu** — pause is now a slim banner at the top matching the win/lose banners (lighter darkener, score shown in the banner, RESUME / RESTART / QUIT in one row); the pause button matches the thrust buttons, sits inside the safe area, and is hidden while a win/lose banner is up
 - [x] **Level complete menu shouldn't block play** — level complete is now a slim banner at the top (replacing the score, which moves into the banner) with no screen darkener, so the player can keep flying after the initial win condition to collect the remaining coins and achieve a perfect
+- [x] **Interactive tutorial** — level 1-1 walks the player through aiming (swipe), launching, reaching the moon, short orbit burns, completing the orbit and collecting all coins; each step advances when the player does it. Shown until 1-1 is completed or skipped once (Apoapsis → Reset Tutorial in the editor to replay)
 - [x] **Dedicated thrust button** — visible up-arrow thrust buttons bottom left and bottom right replace the old invisible touch regions
 
 ---
