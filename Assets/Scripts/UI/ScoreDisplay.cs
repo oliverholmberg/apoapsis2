@@ -5,6 +5,8 @@ public class ScoreDisplay : MonoBehaviour
     public static ScoreDisplay Instance { get; private set; }
 
     public int score;
+    // Turned off while a win, lose or pause banner occupies the top-center slot
+    public bool showScore = true;
     Font font;
     GUIStyle scoreStyle;
     GUIStyle popStyle;
@@ -93,7 +95,8 @@ public class ScoreDisplay : MonoBehaviour
         GUI.Label(new Rect(Screen.width - 130 - rightInset, topInset + 10, 115, 40), levelText, levelStyle);
 
         // Score at top center
-        GUI.Label(new Rect(Screen.width / 2f - 150, topInset + 10, 300, 50), score.ToString(), scoreStyle);
+        if (showScore)
+            GUI.Label(new Rect(Screen.width / 2f - 150, topInset + 10, 300, 50), score.ToString(), scoreStyle);
 
         // Floating pop-up
         if (popTimer > 0f)

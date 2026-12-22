@@ -3,42 +3,38 @@ using UnityEngine.UI;
 
 public class StateOverlay : MonoBehaviour
 {
+    // True while a win or lose banner is up — the pause menu is blocked meanwhile
+    public static bool IsShowing { get; private set; }
+
     Canvas canvas;
     CanvasGroup group;
     Image glowImage;
     GameObject panel;
+    RectTransform container;
+    Text titleLabel;
+    Text statsLabel;
 
     float fadeTarget;
     float fadeSpeed = 3f;
 
     Font titleFont;
     Font bodyFont;
-    GUIStyle titleStyle;
-    GUIStyle subtitleStyle;
-    GUIStyle statsStyle;
 
-    string titleText = "";
-    string subtitleText = "";
     bool winNewHighScore;
     bool winPerfect;
     int winScore;
-    string statsText = "";
-    Color titleColor;
-    Color statsColor;
-    bool showing;
 
     // Pre-created buttons
     GameObject retryBtn;
     GameObject replayBtn;
     GameObject nextBtn;
-    GameObject backBtn;
+    GameObject menuBtn;
 
     public void Initialize()
     {
         titleFont = Resources.Load<Font>("Fonts/Orbitron-Bold");
         bodyFont = Resources.Load<Font>("Fonts/Orbitron-Regular");
 
-        // Canvas for the box visuals only
         canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 100;
@@ -55,38 +51,42 @@ public class StateOverlay : MonoBehaviour
             esObj.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
         }
 
-        // Full screen darkener
+        // Full screen root with no graphic of its own: nothing covers the playfield
         panel = new GameObject("Panel");
         panel.transform.SetParent(transform, false);
         var panelRect = panel.AddComponent<RectTransform>();
         panelRect.anchorMin = Vector2.zero;
         panelRect.anchorMax = Vector2.one;
         panelRect.sizeDelta = Vector2.zero;
-        var panelImg = panel.AddComponent<Image>();
-        panelImg.color = new Color(0f, 0f, 0.02f, 0.5f);
 
         group = panel.AddComponent<CanvasGroup>();
         group.alpha = 0f;
 
+        // Slim banner pinned to the top edge so the playfield stays visible and playable
+        var containerObj = new GameObject("Container");
+        containerObj.transform.SetParent(panel.transform, false);
+        container = containerObj.AddComponent<RectTransform>();
+
         // Glow behind box
         var glowObj = new GameObject("Glow");
-        glowObj.transform.SetParent(panel.transform, false);
+        glowObj.transform.SetParent(container, false);
         var glowRect = glowObj.AddComponent<RectTransform>();
-        glowRect.anchorMin = new Vector2(0.5f, 0.5f);
-        glowRect.anchorMax = new Vector2(0.5f, 0.5f);
-        glowRect.sizeDelta = new Vector2(720, 380);
+        glowRect.anchorMin = Vector2.zero;
+        glowRect.anchorMax = Vector2.one;
+        glowRect.sizeDelta = new Vector2(70, 80);
         glowImage = glowObj.AddComponent<Image>();
         glowImage.sprite = UIHelper.GenerateRoundedRect(128, 64, 24, true);
         glowImage.type = Image.Type.Sliced;
         glowImage.color = new Color(0f, 0.8f, 1f, 0.15f);
+        glowImage.raycastTarget = false;
 
         // Rounded box
         var boxGO = new GameObject("Box");
-        boxGO.transform.SetParent(panel.transform, false);
+        boxGO.transform.SetParent(container, false);
         var boxRect = boxGO.AddComponent<RectTransform>();
-        boxRect.anchorMin = new Vector2(0.5f, 0.5f);
-        boxRect.anchorMax = new Vector2(0.5f, 0.5f);
-        boxRect.sizeDelta = new Vector2(650, 300);
+        boxRect.anchorMin = Vector2.zero;
+        boxRect.anchorMax = Vector2.one;
+        boxRect.sizeDelta = Vector2.zero;
         var boxImg = boxGO.AddComponent<Image>();
         boxImg.sprite = UIHelper.GenerateRoundedRect(128, 64, 20, false);
         boxImg.type = Image.Type.Sliced;
@@ -103,25 +103,55 @@ public class StateOverlay : MonoBehaviour
         borderImg.sprite = UIHelper.GenerateRoundedRectBorder(128, 64, 20, 3);
         borderImg.type = Image.Type.Sliced;
         borderImg.color = new Color(0f, 0.8f, 1f, 0.4f);
+        borderImg.raycastTarget = false;
+
+        titleLabel = MakeLabel("Title", titleFont, boxGO.transform);
+        titleLabel.fontStyle = FontStyle.Bold;
+        statsLabel = MakeLabel("Stats", bodyFont, boxGO.transform);
+        statsLabel.color = new Color(1f, 0.85f, 0.2f);
+        PlaceLabel(titleLabel, new Vector2(0f, 20f), new Vector2(500, 44), 32);
+        PlaceLabel(statsLabel, new Vector2(0f, -24f), new Vector2(500, 34), 22);
+        // Shrink rather than spill under the buttons when both badges are showing
+        statsLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+        statsLabel.resizeTextForBestFit = true;
+        statsLabel.resizeTextMinSize = 12;
+        statsLabel.resizeTextMaxSize = 22;
 
         // Create all buttons upfront while panel is active
-        retryBtn = MakeButton("RETRY", new Vector2(0f, -75f), boxGO.transform, () => SceneBootstrap.Reset());
-        replayBtn = MakeButton("REPLAY", new Vector2(-120f, -75f), boxGO.transform, () => SceneBootstrap.Reset());
-        nextBtn = MakeButton("NEXT", new Vector2(120f, -75f), boxGO.transform, () =>
+        retryBtn = MakeButton("RETRY", boxGO.transform, () => SceneBootstrap.Reset());
+        replayBtn = MakeButton("REPLAY", boxGO.transform, () => SceneBootstrap.Reset());
+        nextBtn = MakeButton("NEXT", boxGO.transform, () =>
         {
             LevelRegistry.AdvanceLevel();
             SceneBootstrap.Reset(reverse: true);
         });
-        backBtn = MakeButton("BACK", new Vector2(120f, -75f), boxGO.transform, () =>
+        menuBtn = MakeButton("MENU", boxGO.transform, () =>
         {
             SceneBootstrap.ShowMenu();
         });
 
+        UIHelper.PinBannerToTop(container, canvas);
         HideAllButtons();
         panel.SetActive(false);
     }
 
-    GameObject MakeButton(string label, Vector2 position, Transform parent, UnityEngine.Events.UnityAction action)
+    Text MakeLabel(string name, Font font, Transform parent)
+    {
+        var obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        var text = obj.AddComponent<Text>();
+        text.font = font;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
+        var rect = text.rectTransform;
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        return text;
+    }
+
+    GameObject MakeButton(string label, Transform parent, UnityEngine.Events.UnityAction action)
     {
         var btnObj = new GameObject(label + "Button");
         btnObj.transform.SetParent(parent, false);
@@ -129,7 +159,6 @@ public class StateOverlay : MonoBehaviour
         btnRect.anchorMin = new Vector2(0.5f, 0.5f);
         btnRect.anchorMax = new Vector2(0.5f, 0.5f);
         btnRect.sizeDelta = new Vector2(200, 55);
-        btnRect.anchoredPosition = position;
 
         var btnImg = btnObj.AddComponent<Image>();
         btnImg.sprite = UIHelper.GenerateRoundedRect(64, 32, 12, false);
@@ -182,70 +211,80 @@ public class StateOverlay : MonoBehaviour
         retryBtn.SetActive(false);
         replayBtn.SetActive(false);
         nextBtn.SetActive(false);
-        backBtn.SetActive(false);
+        menuBtn.SetActive(false);
     }
 
-    void BuildStyles()
+    static void PlaceLabel(Text label, Vector2 position, Vector2 size, int fontSize)
     {
-        titleStyle = new GUIStyle
-        {
-            font = titleFont,
-            fontSize = 52,
-            alignment = TextAnchor.MiddleCenter,
-            fontStyle = FontStyle.Bold
-        };
-        titleStyle.normal.textColor = titleColor;
-
-        subtitleStyle = new GUIStyle
-        {
-            font = bodyFont,
-            fontSize = 22,
-            alignment = TextAnchor.MiddleCenter
-        };
-        subtitleStyle.normal.textColor = new Color(0.7f, 0.7f, 0.8f, 0.8f);
-
-        statsStyle = new GUIStyle
-        {
-            font = bodyFont,
-            fontSize = 28,
-            alignment = TextAnchor.MiddleCenter
-        };
-        statsStyle.normal.textColor = statsColor;
+        label.rectTransform.anchoredPosition = position;
+        label.rectTransform.sizeDelta = size;
+        label.fontSize = fontSize;
     }
 
+    void SetTitle(string text, Color color, Color glow)
+    {
+        titleLabel.text = text;
+        titleLabel.color = color;
+        glowImage.color = glow;
+    }
 
     public void ShowWin(int score, bool newHighScore = false, bool perfect = false)
     {
-        titleText = "LEVEL COMPLETE";
-        titleColor = new Color(0.2f, 1f, 0.6f);
-        glowImage.color = new Color(0.2f, 1f, 0.6f, 0.12f);
+        SetTitle("LEVEL COMPLETE", new Color(0.2f, 1f, 0.6f), new Color(0.2f, 1f, 0.6f, 0.12f));
 
         winScore = score;
         winNewHighScore = newHighScore;
         winPerfect = perfect;
-        subtitleText = "";
-        RefreshWinStats();
-        statsColor = new Color(1f, 0.85f, 0.2f);
 
         HideAllButtons();
         bool hasNext = LevelRegistry.GetLevel(LevelRegistry.CurrentChapter, LevelRegistry.CurrentLevel + 1) != null
                     || LevelRegistry.GetLevel(LevelRegistry.CurrentChapter + 1, 1) != null;
 
-        replayBtn.SetActive(true);
         if (hasNext)
-            nextBtn.SetActive(true);
+        {
+            // MENU + REPLAY on the left, a wide NEXT on the right
+            Show(menuBtn, -1, 0, false);
+            Show(replayBtn, -1, 1, false);
+            Show(nextBtn, 1, 0, true);
+        }
         else
-            backBtn.SetActive(true);
+        {
+            Show(replayBtn, -1, 0, true);
+            Show(menuBtn, 1, 0, true);
+        }
 
         FadeIn();
     }
 
+    void ShowLose(string title, Color color, Color glow)
+    {
+        SetTitle(title, color, glow);
+
+        winScore = ScoreDisplay.Instance != null ? ScoreDisplay.Instance.score : 0;
+        winNewHighScore = false;
+        winPerfect = false;
+
+        HideAllButtons();
+        Show(menuBtn, -1, 0, true);
+        Show(retryBtn, 1, 0, true);
+
+        FadeIn();
+    }
+
+    static void Show(GameObject button, int side, int slot, bool wide)
+    {
+        UIHelper.PlaceBannerButton(button, side, slot, wide);
+        button.SetActive(true);
+    }
+
     void RefreshWinStats()
     {
+        if (!IsShowing) return;
+
         string line = $"SCORE: {winScore}";
-        if (winNewHighScore) line += "  NEW BEST!";
-        if (winPerfect) line += "  PERFECT!";
-        statsText = line;
+        if (winNewHighScore) line += "   NEW BEST!";
+        if (winPerfect) line += "   PERFECT!";
+        statsLabel.text = line;
     }
 
     public void SetPerfect(bool val)
@@ -268,38 +307,18 @@ public class StateOverlay : MonoBehaviour
 
     public void ShowCrash()
     {
-        titleText = "CRASHED";
-        titleColor = new Color(1f, 0.2f, 0.15f);
-        glowImage.color = new Color(1f, 0.2f, 0.1f, 0.1f);
-        subtitleText = "";
-        statsText = "";
-        statsColor = Color.clear;
-
-        HideAllButtons();
-        retryBtn.SetActive(true);
-
-        FadeIn();
+        ShowLose("CRASHED", new Color(1f, 0.2f, 0.15f), new Color(1f, 0.2f, 0.1f, 0.1f));
     }
 
     public void ShowLostInSpace()
     {
-        titleText = "LOST IN SPACE";
-        titleColor = new Color(0.4f, 0.5f, 1f);
-        glowImage.color = new Color(0.3f, 0.4f, 1f, 0.12f);
-        subtitleText = "";
-        statsText = "";
-        statsColor = Color.clear;
-
-        HideAllButtons();
-        retryBtn.SetActive(true);
-
-        FadeIn();
+        ShowLose("LOST IN SPACE", new Color(0.4f, 0.5f, 1f), new Color(0.3f, 0.4f, 1f, 0.12f));
     }
 
     public void Hide()
     {
         fadeTarget = 0f;
-        showing = false;
+        IsShowing = false;
         panel.SetActive(false);
     }
 
@@ -308,7 +327,12 @@ public class StateOverlay : MonoBehaviour
         panel.SetActive(true);
         group.alpha = 0f;
         fadeTarget = 1f;
-        showing = true;
+        IsShowing = true;
+        RefreshWinStats();
+
+        // The banner takes over the top-center slot and shows the live score itself
+        if (ScoreDisplay.Instance != null)
+            ScoreDisplay.Instance.showScore = false;
     }
 
     void Update()
@@ -316,34 +340,13 @@ public class StateOverlay : MonoBehaviour
         if (group == null) return;
         if (Mathf.Abs(group.alpha - fadeTarget) > 0.01f)
             group.alpha = Mathf.Lerp(group.alpha, fadeTarget, Time.unscaledDeltaTime * fadeSpeed);
+
+        if (IsShowing)
+            UIHelper.PinBannerToTop(container, canvas); // safe area can change on rotation
     }
 
-    void OnGUI()
+    void OnDestroy()
     {
-        if (!showing || group.alpha < 0.01f) return;
-
-        BuildStyles();
-
-        // Apply same alpha as canvas group
-        var prevColor = GUI.color;
-        GUI.color = new Color(1f, 1f, 1f, group.alpha);
-
-        float cx = Screen.width / 2f;
-        float cy = Screen.height / 2f;
-        float boxW = 620f;
-
-        GUI.Label(new Rect(cx - boxW / 2, cy - 100, boxW, 80), titleText, titleStyle);
-
-        if (!string.IsNullOrEmpty(statsText))
-            GUI.Label(new Rect(cx - boxW / 2, cy - 20, boxW, 50), statsText, statsStyle);
-
-        if (!string.IsNullOrEmpty(subtitleText))
-        {
-            // Gold color for achievements
-            subtitleStyle.normal.textColor = new Color(1f, 0.85f, 0.2f, 0.9f);
-            GUI.Label(new Rect(cx - boxW / 2, cy + 40, boxW, 40), subtitleText, subtitleStyle);
-        }
-
-        GUI.color = prevColor;
+        IsShowing = false;
     }
 }

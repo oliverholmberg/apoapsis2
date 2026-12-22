@@ -10,9 +10,16 @@ public class PauseMenu : MonoBehaviour
     Font titleFont;
     Font bodyFont;
 
-    // OnGUI text
-    string title = "PAUSED";
-    GUIStyle titleStyle;
+    // Same size and safe-area margin as the thrust buttons
+    const float PauseButtonSize = ThrustButtons.ButtonSize;
+    const float PauseEdgeMargin = ThrustButtons.EdgeMargin;
+
+    GameObject pauseIcon;
+    RectTransform pauseIconRect;
+    Image pauseFill, pauseRing, pauseBars;
+    bool pauseIconPressed;
+    RectTransform banner;
+    Text scoreLabel;
 
     public bool IsPaused => paused;
 
@@ -29,26 +36,25 @@ public class PauseMenu : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920, 1080);
         gameObject.AddComponent<GraphicRaycaster>();
 
-        // Pause icon button (always visible, outside panel)
+        // Pause button (outside panel): same disc + ring look as the thrust buttons
         var iconObj = new GameObject("PauseIcon");
         iconObj.transform.SetParent(transform, false);
-        var iconRect = iconObj.AddComponent<RectTransform>();
-        iconRect.anchorMin = new Vector2(0f, 1f);
-        iconRect.anchorMax = new Vector2(0f, 1f);
-        iconRect.pivot = new Vector2(0f, 1f);
-        iconRect.anchoredPosition = new Vector2(55f, -50f);
-        iconRect.sizeDelta = new Vector2(55, 55);
-        var iconImg = iconObj.AddComponent<Image>();
-        iconImg.sprite = GeneratePauseIcon();
-        iconImg.color = new Color(1f, 1f, 1f, 0.3f);
+        pauseIconRect = iconObj.AddComponent<RectTransform>();
+        pauseIconRect.anchorMin = new Vector2(0f, 1f);
+        pauseIconRect.anchorMax = new Vector2(0f, 1f);
+        pauseIconRect.pivot = new Vector2(0.5f, 0.5f);
+        pauseIconRect.sizeDelta = new Vector2(PauseButtonSize, PauseButtonSize);
+        pauseFill = ThrustButtons.AddLayer(iconObj.transform, "Fill", ThrustButtons.DiscSprite, ThrustButtons.FillIdle, 1f);
+        pauseRing = ThrustButtons.AddLayer(iconObj.transform, "Ring", ThrustButtons.RingSprite, ThrustButtons.RingIdle, 1f);
+        pauseBars = ThrustButtons.AddLayer(iconObj.transform, "Bars", GeneratePauseIcon(), ThrustButtons.ArrowIdle, 0.5f);
+        pauseFill.raycastTarget = true; // the disc is the tap target
         var iconBtn = iconObj.AddComponent<Button>();
-        iconBtn.targetGraphic = iconImg;
-        var iconColors = iconBtn.colors;
-        iconColors.normalColor = new Color(1f, 1f, 1f, 0.3f);
-        iconColors.highlightedColor = new Color(1f, 1f, 1f, 0.5f);
-        iconColors.pressedColor = new Color(1f, 1f, 1f, 0.7f);
-        iconBtn.colors = iconColors;
+        iconBtn.targetGraphic = pauseFill;
+        iconBtn.transition = Selectable.Transition.None; // pressed look is driven in Update
         iconBtn.onClick.AddListener(() => Pause());
+        iconObj.AddComponent<PressTracker>().menu = this;
+        LayoutPauseIcon();
+        pauseIcon = iconObj;
 
         // Darkener
         panel = new GameObject("Panel");
@@ -58,30 +64,37 @@ public class PauseMenu : MonoBehaviour
         panelRect.anchorMax = Vector2.one;
         panelRect.sizeDelta = Vector2.zero;
         var panelImg = panel.AddComponent<Image>();
-        panelImg.color = new Color(0f, 0f, 0.02f, 0.6f);
+        panelImg.color = new Color(0f, 0f, 0.02f, 0.35f);
 
         group = panel.AddComponent<CanvasGroup>();
         group.alpha = 1f;
 
+        // Slim banner pinned to the top edge, matching the win / lose banners
+        var bannerObj = new GameObject("Banner");
+        bannerObj.transform.SetParent(panel.transform, false);
+        banner = bannerObj.AddComponent<RectTransform>();
+        UIHelper.PinBannerToTop(banner, canvas);
+
         // Glow
         var glowObj = new GameObject("Glow");
-        glowObj.transform.SetParent(panel.transform, false);
+        glowObj.transform.SetParent(banner, false);
         var glowRect = glowObj.AddComponent<RectTransform>();
-        glowRect.anchorMin = new Vector2(0.5f, 0.5f);
-        glowRect.anchorMax = new Vector2(0.5f, 0.5f);
-        glowRect.sizeDelta = new Vector2(520, 420);
+        glowRect.anchorMin = Vector2.zero;
+        glowRect.anchorMax = Vector2.one;
+        glowRect.sizeDelta = new Vector2(70, 80);
         var glowImg = glowObj.AddComponent<Image>();
         glowImg.sprite = UIHelper.GenerateRoundedRect(128, 64, 24, true);
         glowImg.type = Image.Type.Sliced;
         glowImg.color = new Color(0f, 0.6f, 1f, 0.1f);
+        glowImg.raycastTarget = false;
 
         // Box
         var box = new GameObject("Box");
-        box.transform.SetParent(panel.transform, false);
+        box.transform.SetParent(banner, false);
         var boxRect = box.AddComponent<RectTransform>();
-        boxRect.anchorMin = new Vector2(0.5f, 0.5f);
-        boxRect.anchorMax = new Vector2(0.5f, 0.5f);
-        boxRect.sizeDelta = new Vector2(450, 340);
+        boxRect.anchorMin = Vector2.zero;
+        boxRect.anchorMax = Vector2.one;
+        boxRect.sizeDelta = Vector2.zero;
         var boxImg = box.AddComponent<Image>();
         boxImg.sprite = UIHelper.GenerateRoundedRect(128, 64, 20, false);
         boxImg.type = Image.Type.Sliced;
@@ -99,23 +112,51 @@ public class PauseMenu : MonoBehaviour
         borderImg.type = Image.Type.Sliced;
         borderImg.color = new Color(0f, 0.6f, 1f, 0.3f);
 
-        // Buttons
-        CreateButton(box.transform, "RESUME", new Vector2(0f, 10f), new Color(0.1f, 0.5f, 0.3f, 0.9f), () => Resume());
-        CreateButton(box.transform, "RESTART", new Vector2(0f, -60f), new Color(0.1f, 0.4f, 0.8f, 0.9f), () => { Resume(); SceneBootstrap.Reset(); });
-        CreateButton(box.transform, "QUIT", new Vector2(0f, -130f), new Color(0.5f, 0.15f, 0.15f, 0.9f), () => { Resume(); SceneBootstrap.ShowMenu(); });
+        borderImg.raycastTarget = false;
+
+        var titleLabel = CreateLabel(box.transform, "Title", titleFont, "PAUSED", new Vector2(0f, 20f), 32);
+        titleLabel.fontStyle = FontStyle.Bold;
+        titleLabel.color = new Color(0.6f, 0.7f, 1f);
+        scoreLabel = CreateLabel(box.transform, "Score", bodyFont, "", new Vector2(0f, -24f), 22);
+        scoreLabel.color = new Color(1f, 0.85f, 0.2f);
+
+        // Buttons: a wide RESUME on the left, RESTART + QUIT on the right
+        var resume = CreateButton(box.transform, "RESUME", new Color(0.1f, 0.5f, 0.3f, 0.9f), () => Resume());
+        var restart = CreateButton(box.transform, "RESTART", new Color(0.1f, 0.4f, 0.8f, 0.9f), () => { Resume(); SceneBootstrap.Reset(); });
+        var quit = CreateButton(box.transform, "QUIT", new Color(0.5f, 0.15f, 0.15f, 0.9f), () => { Resume(); SceneBootstrap.ShowMenu(); });
+        UIHelper.PlaceBannerButton(resume, -1, 0, true);
+        UIHelper.PlaceBannerButton(restart, 1, 1, false);
+        UIHelper.PlaceBannerButton(quit, 1, 0, false);
 
         panel.SetActive(false);
     }
 
-    void CreateButton(Transform parent, string label, Vector2 pos, Color color, UnityEngine.Events.UnityAction action)
+    Text CreateLabel(Transform parent, string name, Font font, string content, Vector2 pos, int fontSize)
+    {
+        var obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        var text = obj.AddComponent<Text>();
+        text.font = font;
+        text.text = content;
+        text.fontSize = fontSize;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
+        var rect = text.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = pos;
+        rect.sizeDelta = new Vector2(500, 44);
+        return text;
+    }
+
+    GameObject CreateButton(Transform parent, string label, Color color, UnityEngine.Events.UnityAction action)
     {
         var btnObj = new GameObject(label + "Btn");
         btnObj.transform.SetParent(parent, false);
         var btnRect = btnObj.AddComponent<RectTransform>();
         btnRect.anchorMin = new Vector2(0.5f, 0.5f);
         btnRect.anchorMax = new Vector2(0.5f, 0.5f);
-        btnRect.sizeDelta = new Vector2(280, 55);
-        btnRect.anchoredPosition = pos;
 
         var btnImg = btnObj.AddComponent<Image>();
         btnImg.sprite = UIHelper.GenerateRoundedRect(64, 32, 12, false);
@@ -159,10 +200,30 @@ public class PauseMenu : MonoBehaviour
         lblRect.anchorMin = Vector2.zero;
         lblRect.anchorMax = Vector2.one;
         lblRect.sizeDelta = Vector2.zero;
+
+        return btnObj;
     }
 
     void Update()
     {
+        // No pausing once the win / lose banner is up — it owns the top of the screen
+        bool blocked = StateOverlay.IsShowing;
+        if (pauseIcon.activeSelf == blocked)
+        {
+            pauseIcon.SetActive(!blocked);
+            pauseIconPressed = false;
+        }
+
+        LayoutPauseIcon();
+        bool lit = pauseIconPressed || paused;
+        pauseFill.color = lit ? ThrustButtons.FillPressed : ThrustButtons.FillIdle;
+        pauseRing.color = lit ? ThrustButtons.RingPressed : ThrustButtons.RingIdle;
+        pauseBars.color = lit ? ThrustButtons.ArrowPressed : ThrustButtons.ArrowIdle;
+        pauseIconRect.localScale = pauseIconPressed ? new Vector3(0.94f, 0.94f, 1f) : Vector3.one;
+
+        if (paused)
+            UIHelper.PinBannerToTop(banner, canvas); // safe area can change on rotation
+
         if (UnityEngine.InputSystem.Keyboard.current != null &&
             UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
         {
@@ -171,11 +232,37 @@ public class PauseMenu : MonoBehaviour
         }
     }
 
+    // Keeps the pause button inside the safe area (notch, rounded corners).
+    void LayoutPauseIcon()
+    {
+        float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+        Rect safe = Screen.safeArea;
+        float offset = PauseEdgeMargin + PauseButtonSize * 0.5f;
+        float left = safe.xMin / scale + offset;
+        float top = (Screen.height - safe.yMax) / scale + offset;
+        pauseIconRect.anchoredPosition = new Vector2(left, -top);
+    }
+
+    // Reports finger down / up on the pause button so it can light up like the thrust buttons.
+    class PressTracker : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IPointerUpHandler
+    {
+        public PauseMenu menu;
+        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e) => menu.pauseIconPressed = true;
+        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) => menu.pauseIconPressed = false;
+    }
+
     public void Pause()
     {
+        if (StateOverlay.IsShowing) return;
+
         paused = true;
         panel.SetActive(true);
         Time.timeScale = 0f;
+
+        // The banner covers the HUD score, so it shows the score itself
+        int score = ScoreDisplay.Instance != null ? ScoreDisplay.Instance.score : 0;
+        scoreLabel.text = $"SCORE: {score}";
+        SetHudScoreVisible(false);
     }
 
     public void Resume()
@@ -183,27 +270,13 @@ public class PauseMenu : MonoBehaviour
         paused = false;
         panel.SetActive(false);
         Time.timeScale = 1f;
+        SetHudScoreVisible(true);
     }
 
-    void OnGUI()
+    static void SetHudScoreVisible(bool visible)
     {
-        if (!paused) return;
-
-        if (titleStyle == null)
-        {
-            titleStyle = new GUIStyle
-            {
-                font = titleFont,
-                fontSize = 48,
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold
-            };
-            titleStyle.normal.textColor = new Color(0.6f, 0.7f, 1f);
-        }
-
-        float cx = Screen.width / 2f;
-        float cy = Screen.height / 2f;
-        GUI.Label(new Rect(cx - 300, cy - 155, 600, 70), title, titleStyle);
+        if (ScoreDisplay.Instance != null)
+            ScoreDisplay.Instance.showScore = visible;
     }
 
     Sprite GeneratePauseIcon()
