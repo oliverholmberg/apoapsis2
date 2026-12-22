@@ -34,6 +34,7 @@ public class ThrustButtons : MonoBehaviour
     }
 
     Canvas canvas;
+    CanvasGroup group;
     readonly ButtonView[] views = new ButtonView[2];
 
     void Awake()
@@ -44,6 +45,8 @@ public class ThrustButtons : MonoBehaviour
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
+        group = gameObject.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
 
         if (arrowSprite == null) arrowSprite = GenerateUpArrow(96);
 
@@ -92,6 +95,7 @@ public class ThrustButtons : MonoBehaviour
         var input = InputManager.Instance;
         int active = input != null ? input.ActiveThrustButton : -1;
         bool keyboard = input != null && input.IsThrustingKeyboard;
+        group.alpha = input != null && input.ThrustLocked ? 0.35f : 1f; // dimmed while the tutorial locks thrust
         for (int i = 0; i < views.Length; i++)
             SetPressed(views[i], keyboard || active == i);
     }

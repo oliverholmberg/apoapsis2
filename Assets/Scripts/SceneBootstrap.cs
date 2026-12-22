@@ -125,6 +125,9 @@ public class SceneBootstrap : MonoBehaviour
         var pause = GameObject.Find("PauseMenu");
         if (pause != null) { Time.timeScale = 1f; Destroy(pause); }
 
+        var tutorial = GameObject.Find("Tutorial");
+        if (tutorial != null) Destroy(tutorial);
+
         // Reset camera rotation from world rotation
         var cam = Camera.main;
         cam.transform.rotation = Quaternion.identity;
@@ -167,7 +170,7 @@ public class SceneBootstrap : MonoBehaviour
 
         // Input Manager
         var inputObj = new GameObject("InputManager");
-        inputObj.AddComponent<InputManager>();
+        var input = inputObj.AddComponent<InputManager>();
 
         // Haptics
         var hapticObj = new GameObject("HapticManager");
@@ -291,5 +294,12 @@ public class SceneBootstrap : MonoBehaviour
         var pauseObj = new GameObject("PauseMenu");
         var pause = pauseObj.AddComponent<PauseMenu>();
         pause.Initialize();
+
+        // Interactive tutorial on the first level, until it has been completed once
+        if (Tutorial.ShouldRun)
+        {
+            var tutorialObj = new GameObject("Tutorial");
+            tutorialObj.AddComponent<Tutorial>().Initialize(rocket, gm, input);
+        }
     }
 }
