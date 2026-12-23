@@ -15,7 +15,18 @@ public class AudioManager : MonoBehaviour
     AudioSource source;
     AudioSource thrustSource;
 
-    const float ThrustVolume = 0.6f;
+    // Overall level for every sound in the game. Per-clip scales below balance
+    // the clips against each other (the source files vary a lot in loudness).
+    public const float MasterVolume = 0.5f;
+
+    const float ThrustVolume = 0.6f * MasterVolume;
+    const float CoinScale = 0.25f;     // rings: frequent, so keep them subtle
+    const float MissScale = 1.5f;      // very quiet source file
+    const float OrbitedScale = 1f;
+    const float CompleteScale = 0.6f;  // hot source file
+    const float LostScale = 0.5f;      // hot source file
+    const float PerfectScale = 0.8f;
+    const float CrashScale = 0.4f;
     const float ThrustFadeTime = 0.08f; // short fade avoids clicks on start/stop
     bool thrusting;
 
@@ -24,6 +35,7 @@ public class AudioManager : MonoBehaviour
         Instance = this;
         source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
+        source.volume = MasterVolume;
 
         coinClip = Resources.Load<AudioClip>("Audio/coin");
         missClip = Resources.Load<AudioClip>("Audio/miss");
@@ -65,36 +77,36 @@ public class AudioManager : MonoBehaviour
 
     public void PlayCoin()
     {
-        if (coinClip != null) source.PlayOneShot(coinClip, 0.55f);
+        if (coinClip != null) source.PlayOneShot(coinClip, CoinScale);
     }
 
     public void PlayNearMiss()
     {
-        if (missClip != null) source.PlayOneShot(missClip, 1.5f);
+        if (missClip != null) source.PlayOneShot(missClip, MissScale);
     }
 
     public void PlayOrbited()
     {
-        if (orbitedClip != null) source.PlayOneShot(orbitedClip);
+        if (orbitedClip != null) source.PlayOneShot(orbitedClip, OrbitedScale);
     }
 
     public void PlayLevelComplete()
     {
-        if (completeClip != null) source.PlayOneShot(completeClip);
+        if (completeClip != null) source.PlayOneShot(completeClip, CompleteScale);
     }
 
     public void PlayLostInSpace()
     {
-        if (lostClip != null) source.PlayOneShot(lostClip);
+        if (lostClip != null) source.PlayOneShot(lostClip, LostScale);
     }
 
     public void PlayPerfect()
     {
-        if (perfectClip != null) source.PlayOneShot(perfectClip);
+        if (perfectClip != null) source.PlayOneShot(perfectClip, PerfectScale);
     }
 
     public void PlayCrash()
     {
-        if (crashClip != null) source.PlayOneShot(crashClip);
+        if (crashClip != null) source.PlayOneShot(crashClip, CrashScale);
     }
 }

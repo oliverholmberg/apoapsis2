@@ -108,7 +108,9 @@ public class SceneBootstrap : MonoBehaviour
         Coin.ResetCount();
 
         var gm = GameObject.Find("GameManager");
-        if (gm != null) Destroy(gm);
+        // Deactivate first: Destroy is deferred, and its lose camera move must not
+        // touch the camera again after the next level has set it up
+        if (gm != null) { gm.SetActive(false); Destroy(gm); }
 
         var overlay = GameObject.Find("StateOverlay");
         if (overlay != null) Destroy(overlay);
@@ -182,7 +184,11 @@ public class SceneBootstrap : MonoBehaviour
 
         // Starfield
         var stars = new GameObject("Starfield");
-        stars.AddComponent<Starfield>();
+        var starfield = stars.AddComponent<Starfield>();
+        // Bigger than the default (same star density) so the lost in space
+        // zoom-out never shows the edge of the field
+        starfield.fieldSize = 70f;
+        starfield.starCount = 2000;
 
         // World pivot — centered on planet
         var world = new GameObject("World");
@@ -295,7 +301,7 @@ public class SceneBootstrap : MonoBehaviour
         var pause = pauseObj.AddComponent<PauseMenu>();
         pause.Initialize();
 
-        // Interactive tutorial on the first level, until it has been completed once
+        // Interactive tutorial on the first two levels, each until it has been completed once
         if (Tutorial.ShouldRun)
         {
             var tutorialObj = new GameObject("Tutorial");

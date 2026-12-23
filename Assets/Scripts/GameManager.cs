@@ -46,7 +46,11 @@ public class GameManager : MonoBehaviour
             {
                 state = GameState.LostInSpace;
                 AudioManager.Instance?.PlayLostInSpace();
-                FreezeRocket();
+                // The rocket keeps drifting away while the camera pulls back and follows it
+                rocket.DriftLost();
+                var trajectory = GameObject.Find("TrajectoryLine");
+                if (trajectory != null) Destroy(trajectory);
+                LoseCameraFX.ZoomOutAndFollow(gameObject, rocket.transform);
                 overlay.ShowLostInSpace();
             }
         }
@@ -79,6 +83,8 @@ public class GameManager : MonoBehaviour
         if (state != GameState.Flying) return;
 
         Debug.Log($"ORBIT COMPLETE: {moon.gameObject.name}");
+        // Sparkles take the moon's own color, so spawn them before it turns white
+        OrbitSparkleFX.Spawn(moon.transform.position, moon.radius, moon.rimColor);
         moon.MarkCompleted();
         HapticManager.Instance?.OrbitAchieved();
         AudioManager.Instance?.PlayOrbited();
@@ -122,16 +128,7 @@ public class GameManager : MonoBehaviour
     {
         if (state != GameState.Flying) return;
         state = GameState.Crashed;
+        LoseCameraFX.ZoomInOn(gameObject, rocket.transform.position);
         overlay.ShowCrash();
-    }
-
-    void FreezeRocket()
-    {
-        var rb = rocket.GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.simulated = false;
-        }
     }
 }

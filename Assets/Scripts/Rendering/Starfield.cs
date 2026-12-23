@@ -4,6 +4,9 @@ public class Starfield : MonoBehaviour
 {
     public int starCount = 1000;
     public float fieldSize = 50f;
+    // Nebulae, auroras and shooting stars stay within this range of the center,
+    // so a bigger star field doesn't spread them thin
+    public float backgroundSpread = 50f;
     public float minSize = 0.02f;
     public float maxSize = 0.08f;
     public float sparkleChance = 0.15f;
@@ -36,7 +39,7 @@ public class Starfield : MonoBehaviour
         var obj = new GameObject("ShootingStar");
         obj.transform.SetParent(transform, false);
         var ss = obj.AddComponent<ShootingStar>();
-        ss.fieldSize = fieldSize;
+        ss.fieldSize = backgroundSpread;
     }
 
     void Start()
@@ -108,8 +111,8 @@ public class Starfield : MonoBehaviour
             var obj = new GameObject($"Nebula_{i}");
             obj.transform.SetParent(transform, false);
             obj.transform.localPosition = new Vector3(
-                Random.Range(-fieldSize * 0.6f, fieldSize * 0.6f),
-                Random.Range(-fieldSize * 0.6f, fieldSize * 0.6f),
+                Random.Range(-backgroundSpread * 0.6f, backgroundSpread * 0.6f),
+                Random.Range(-backgroundSpread * 0.6f, backgroundSpread * 0.6f),
                 0.1f
             );
 
@@ -159,8 +162,8 @@ public class Starfield : MonoBehaviour
             var obj = new GameObject($"Aurora_{i}");
             obj.transform.SetParent(transform, false);
             obj.transform.localPosition = new Vector3(
-                Random.Range(-fieldSize * 0.4f, fieldSize * 0.4f),
-                Random.Range(-fieldSize * 0.3f, fieldSize * 0.3f),
+                Random.Range(-backgroundSpread * 0.4f, backgroundSpread * 0.4f),
+                Random.Range(-backgroundSpread * 0.3f, backgroundSpread * 0.3f),
                 0.1f
             );
 

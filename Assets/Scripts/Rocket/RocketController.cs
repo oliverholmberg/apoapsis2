@@ -17,10 +17,13 @@ public class RocketController : MonoBehaviour
     Rigidbody2D rb;
     public bool HasLaunched { get; private set; }
     bool dead;
+    bool lost;
     SpriteRenderer spriteRenderer;
     SpriteRenderer exhaustRenderer;
     ParticleSystem exhaustParticles;
     RocketTrail trail;
+
+    const float LostDamping = 0.6f;
 
     // Near miss tracking
     public float nearMissRadius = 0.8f;
@@ -175,7 +178,7 @@ public class RocketController : MonoBehaviour
         trail = gameObject.AddComponent<RocketTrail>();
     }
 
-    public bool IsThrusting => InputManager.Instance != null && InputManager.Instance.IsThrusting();
+    public bool IsThrusting => !lost && InputManager.Instance != null && InputManager.Instance.IsThrusting();
 
     void Update()
     {
@@ -224,6 +227,9 @@ public class RocketController : MonoBehaviour
     {
         if (!HasLaunched) return;
 
+        // Moons reset damping inside their SOI, so keep the lost drift slowing down
+        if (lost) rb.linearDamping = LostDamping;
+
         bool thrusting = IsThrusting;
 
         // Thrust in prograde direction
@@ -254,6 +260,16 @@ public class RocketController : MonoBehaviour
         {
             rb.linearVelocity = rb.linearVelocity.normalized * maxSpeed;
         }
+    }
+
+    // Lost in space: engine cut, the rocket coasts away and slowly loses speed.
+    // Colliders go off so it can't crash after the level is already lost.
+    public void DriftLost()
+    {
+        lost = true;
+        rb.linearDamping = LostDamping;
+        foreach (var col in GetComponents<Collider2D>())
+            col.enabled = false;
     }
 
     void OnCollisionEnter2D(Collision2D collision)
@@ -301,7 +317,7 @@ public class RocketController : MonoBehaviour
 
     void CheckMoonNearMiss()
     {
-        if (!HasLaunched) return;
+        if (!HasLaunched || lost) return;
 
         var gm = Object.FindFirstObjectByType<GameManager>();
         if (gm != null && gm.IsLevelComplete) return;

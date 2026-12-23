@@ -69,14 +69,17 @@ public static class LevelRegistry
             star1: 80, star2: 150, star3: 250
         ),
 
-        // 1-2: Single moon, tighter orbit — ice planet
+        // 1-2: Two moons side by side with touching SOIs, transfer tutorial — ice planet
         MakeLevel(
             new Color(0.05f, 0.1f, 0.3f), new Color(0.2f, 0.5f, 1f), BodyStyle.IceCrystal, new Color(0.4f, 0.6f, 1f),
-            new[] { Moon(new Vector2(-1f, 13f), 0.8f, 0.04f, 4, new Color(0.1f, 0.1f, 0.3f), new Color(0.4f, 0.4f, 1f), BodyStyle.CrateredMoon, new Color(0.5f, 0.5f, 1f)) },
-            star1: 80, star2: 160, star3: 260
+            new[] {
+                Moon(new Vector2(5f, 12f), 1f, 0.05f, 5, new Color(0.1f, 0.1f, 0.3f), new Color(0.4f, 0.4f, 1f), BodyStyle.CrateredMoon, new Color(0.5f, 0.5f, 1f)),
+                Moon(new Vector2(-5f, 12f), 1f, 0.05f, 5, new Color(0.2f, 0.1f, 0f), new Color(1f, 0.7f, 0.2f), BodyStyle.Mountainous, new Color(1f, 0.8f, 0.3f))
+            },
+            star1: 100, star2: 200, star3: 340
         ),
 
-        // 1-3: Two moons, intro to orbital transfer — lava planet
+        // 1-3: Two moons, wider transfer — lava planet
         MakeLevel(
             new Color(0.2f, 0f, 0.1f), new Color(1f, 0.3f, 0.4f), BodyStyle.LavaWorld, new Color(1f, 0.4f, 0.2f),
             new[] {
