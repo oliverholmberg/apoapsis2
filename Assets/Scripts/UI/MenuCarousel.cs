@@ -40,7 +40,7 @@ public class MenuCarousel : MonoBehaviour
     // Menu SFX: AudioManager only exists while a level is running, so the menu owns its own source
     AudioSource sfxSource;
     AudioClip transitionClip;
-    const float TransitionVolume = 1f;
+    const float TransitionVolume = AudioManager.MasterVolume;
 
     void Awake()
     {

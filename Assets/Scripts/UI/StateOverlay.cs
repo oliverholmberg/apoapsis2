@@ -71,9 +71,7 @@ public class StateOverlay : MonoBehaviour
         var glowObj = new GameObject("Glow");
         glowObj.transform.SetParent(container, false);
         var glowRect = glowObj.AddComponent<RectTransform>();
-        glowRect.anchorMin = Vector2.zero;
-        glowRect.anchorMax = Vector2.one;
-        glowRect.sizeDelta = new Vector2(70, 80);
+        UIHelper.FitBannerGlow(glowRect);
         glowImage = glowObj.AddComponent<Image>();
         glowImage.sprite = UIHelper.GenerateRoundedRect(128, 64, 24, true);
         glowImage.type = Image.Type.Sliced;

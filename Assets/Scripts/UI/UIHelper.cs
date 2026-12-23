@@ -5,7 +5,9 @@ public static class UIHelper
     // Shared geometry for the slim top-of-screen menu banners (win, lose, pause).
     // Canvas units, 1920x1080 reference.
     public static readonly Vector2 BannerSize = new Vector2(1160, 110);
-    public const float BannerTopMargin = 14f;
+    // Glow frame around the banner: the same thickness on every visible side
+    public const float BannerGlowPadding = 30f;
+    public const float BannerTopMargin = BannerGlowPadding;
     public const float BannerEdgePadding = 20f;
     public const float BannerButtonGap = 10f;
     public const float BannerButtonHeight = 54f;
@@ -19,6 +21,16 @@ public static class UIHelper
         banner.anchorMin = banner.anchorMax = banner.pivot = new Vector2(0.5f, 1f);
         banner.sizeDelta = BannerSize;
         banner.anchoredPosition = new Vector2(0f, -(topInset + BannerTopMargin));
+    }
+
+    // Stretches the glow around the banner with equal padding at the sides and bottom.
+    // The top runs off-screen so the visible top padding is the banner's top margin.
+    public static void FitBannerGlow(RectTransform glow)
+    {
+        glow.anchorMin = Vector2.zero;
+        glow.anchorMax = Vector2.one;
+        glow.offsetMin = new Vector2(-BannerGlowPadding, -BannerGlowPadding);
+        glow.offsetMax = new Vector2(BannerGlowPadding, 200f);
     }
 
     // Places a button in the banner's left (side = -1) or right (side = +1) button area.
